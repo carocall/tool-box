@@ -2,10 +2,33 @@
 /** 右侧：预览 + 缩放 + 单张导出 + 整体导出 */
 import { nextTick, onMounted, ref, watch } from 'vue';
 import { state, diagrams, renderResult } from './store';
-import { exportPNG, exportSVG, exportPack, exportDrawio, openInDrawio, drawioLabel, packLabel } from './export';
+import {
+  exportPNG, exportSVG, exportPack, exportDrawio, openInDrawio, copyPNGToClipboard,
+  drawioLabel, packLabel
+} from './export';
 import type { Diagram } from '../core/types';
 
 const wrap = ref<HTMLElement | null>(null);
+
+/* 单张图的「复制 PNG」：按钮上临时显示结果，1.6 秒后复原 */
+const copyState = ref<Record<number, { msg: string; bad?: boolean } | null>>({});
+const copySeq = new Map<number, number>();
+
+async function copyPNG(d: Diagram, i: number) {
+  const seq = (copySeq.get(i) ?? 0) + 1;
+  copySeq.set(i, seq);
+  copyState.value[i] = { msg: '复制中…' };
+  const r = await copyPNGToClipboard(d, 2);
+  if (copySeq.get(i) !== seq) return;
+  copyState.value[i] = { msg: r.ok ? '已复制 ✓' : '复制失败', bad: !r.ok };
+  setTimeout(() => {
+    if (copySeq.get(i) === seq) copyState.value[i] = null;
+  }, 1600);
+}
+
+function copyLabel(i: number): string {
+  return copyState.value[i]?.msg ?? '复制 PNG';
+}
 
 function zoomBy(delta: number) {
   state.zoom = Math.min(3, Math.max(0.2, +(state.zoom + delta).toFixed(2)));
@@ -38,7 +61,12 @@ function emptyText(): string {
   const tip = state.type === 'flow' ? '先添加节点'
     : state.type === 'er' ? '先添加实体'
     : state.type === 'usecase' ? '先添加用例'
-    : state.type === 'functional' ? '先添加角色' : '先添加生命线';
+    : state.type === 'functional' ? '先添加角色'
+    : state.type === 'arch' ? '先添加层次'
+    : state.type === 'swim' ? '先添加节点'
+    : state.type === 'class' ? '先添加类'
+    : state.type === 'state' ? '先添加状态'
+    : '先添加生命线';
   return '暂无可渲染的内容，' + tip;
 }
 
@@ -80,6 +108,13 @@ async function goDrawio() {
           <span class="dops">
             <button class="btn" @click="exportSVG(d)">SVG</button>
             <button class="btn" @click="exportPNG(d, 2)">PNG</button>
+            <button
+              class="btn"
+              :class="{ good: copyState[i] && !copyState[i].bad, bad: copyState[i] && copyState[i].bad }"
+              :disabled="copyState[i]?.msg === '复制中…'"
+              :title="copyState[i]?.bad ? '复制失败：可改用旁边的 PNG 下载' : '把这张图以 PNG 复制到剪贴板，可直接粘进 Word / PPT'"
+              @click="copyPNG(d, i)"
+            >{{ copyLabel(i) }}</button>
           </span>
         </div>
         <div

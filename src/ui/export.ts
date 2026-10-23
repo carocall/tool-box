@@ -79,8 +79,28 @@ export async function exportPNG(d: Diagram, scale = 2): Promise<boolean> {
   } catch { return false; }
 }
 
-/** 顶部按钮文案：1 张时显示「导出」，多张时显示「打包（N）」 */
-export function packLabel(kind: 'SVG' | 'PNG'): string {
+/**
+ * 把单张图以 PNG 复制到剪贴板（直接粘进 Word / PPT / 微信）。
+ *
+ * 走 SVG → canvas 再写进剪贴板，所以和「导出 PNG」是同一张位图，不会糊。
+ * `file://` 下 Edge/Chrome 允许写剪贴板；被策略拦住时返回原因，由调用方提示。
+ */
+export async function copyPNGToClipboard(d: Diagram, scale = 2): Promise<{ ok: boolean; msg: string }> {
+  const CI = (window as any).ClipboardItem;
+  if (!navigator.clipboard || !CI) {
+    return { ok: false, msg: '这个浏览器不支持复制图片，请用 PNG 下载' };
+  }
+  try {
+    const bytes = await svgToPngBytes(d, scale);
+    const blob = new Blob([bytes as unknown as BlobPart], { type: 'image/png' });
+    await navigator.clipboard.write([new CI({ 'image/png': blob })]);
+    return { ok: true, msg: '已复制 PNG' };
+  } catch (e: any) {
+    return { ok: false, msg: '复制失败：' + (e?.message || e) + '（可改用 PNG 下载）' };
+  }
+}
+
+/** 顶部按钮文案：1 张时显示「导出」，多张时显示「打包（N）」 */export function packLabel(kind: 'SVG' | 'PNG'): string {
   const n = diagrams.value.length;
   return n > 1 ? `打包 ${kind}（${n}）` : `导出 ${kind}`;
 }

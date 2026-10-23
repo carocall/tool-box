@@ -15,7 +15,7 @@ import PromptDialog from './PromptDialog.vue';
 import { HINTS } from '../core/samples';
 import type { DiagramType } from '../core/types';
 import {
-  state, renderResult, foldAllOn,
+  state, renderResult, foldAllOn, TYPE_LABEL,
   loadSample, clearCurrent, toggleFoldAll
 } from './store';
 import { saveState } from './persist';
@@ -35,6 +35,15 @@ const formComp = computed(() => FORMS[state.type]);
 
 const jsonOpen = ref(false);
 const promptOpen = ref(false);
+/**
+ * 「清空」要二次确认。
+ * 改动是自动保存的 —— 点一下清空，几百毫秒后本机存档也被空数据覆盖，**没法撤销**。
+ */
+const askClear = ref(false);
+function doClear() {
+  askClear.value = false;
+  clearCurrent();
+}
 
 const status = computed(() => {
   const r = renderResult.value;
@@ -68,7 +77,7 @@ const saveTitle = computed(() => (saveState.available
       <div class="title"><span class="ico">▤</span>可视化编辑</div>
       <button class="btn" @click="toggleFoldAll">{{ foldAllOn ? '全部展开' : '全部折叠' }}</button>
       <button class="btn" @click="loadSample">示例</button>
-      <button class="btn" @click="clearCurrent">清空</button>
+      <button class="btn" @click="askClear = true">清空</button>
       <button class="btn" :class="{ primary: jsonOpen }" @click="jsonOpen = !jsonOpen">JSON</button>
       <button class="btn ai" title="复制该图类型的 JSON 书写规范，贴给网页版 AI 生成数据" @click="promptOpen = true">复制提示词</button>
     </div>
@@ -87,5 +96,23 @@ const saveTitle = computed(() => (saveState.available
     <div class="hintbox" v-html="hint"></div>
 
     <PromptDialog v-model="promptOpen" :type="state.type" />
+
+    <!-- 清空确认：数据是自动保存的，清了就真没了 -->
+    <div class="mask" :class="{ show: askClear }" @click.self="askClear = false">
+      <div class="modal confirm-modal">
+        <div class="modal-head">
+          <h3>清空「{{ TYPE_LABEL[state.type] }}」？</h3>
+        </div>
+        <div class="modal-body">
+          <p>会把当前这张图的全部内容清空（标题会保留默认值）。</p>
+          <p class="warn">改动是自动保存的，清空后本机存档也会被覆盖，<b>不能撤销</b>。</p>
+          <p>想留个底的话，先「导出 drawio」或到 JSON 面板复制一份，再回来清空。</p>
+        </div>
+        <div class="modal-foot">
+          <button class="btn" @click="askClear = false">取消</button>
+          <button class="btn danger" @click="doClear">确定清空</button>
+        </div>
+      </div>
+    </div>
   </section>
 </template>

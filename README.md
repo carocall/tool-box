@@ -29,6 +29,7 @@
    - **导出 drawio** —— 一个多页 `.drawio`（ER 是 N 页），可在 draw.io 里拖拽继续改
    - **打包 SVG / PNG** —— 多张图打成一个 zip，一次全拿走
    - **去 drawio 编辑** —— 直接把当前图送到 app.diagrams.net 在线编辑
+   - **单图复制 PNG** —— 鼠标移到某张图上，右上角「复制 PNG」，直接粘进 Word / PPT
 
 ## 开发
 

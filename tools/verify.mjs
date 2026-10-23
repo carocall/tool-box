@@ -646,6 +646,53 @@ chk('刷新后数据还在', afterReload.title === '我的优惠券状态', afte
 chk('存储键带 carocall: 前缀（file:// 下所有本地页面共用一个域）',
   afterReload.tabs.length === 1 && afterReload.tabs[0] === 'carocall:workspace', afterReload.tabs);
 
+/* ---------------- N. 清空要二次确认 ---------------- */
+console.log('\n[N] 清空二次确认');
+const beforeClear = await page.$$eval('.paper svg rect', els => els.length);
+await page.click('.pane-head button:text-is("清空")');
+await page.waitForTimeout(350);
+chk('点清空先弹确认', await page.evaluate(() => !!document.querySelector('.confirm-modal') && !!document.querySelector('.mask.show')));
+chk('确认框提到不能撤销', /不能撤销/.test(await page.textContent('.confirm-modal')), await page.textContent('.confirm-modal .modal-body'));
+
+await page.click('.confirm-modal .btn:not(.danger)');
+await page.waitForTimeout(350);
+const afterCancel = await page.$$eval('.paper svg rect', els => els.length);
+chk('取消后数据原样', afterCancel === beforeClear, { beforeClear, afterCancel });
+chk('取消后弹窗关闭', await page.evaluate(() => !document.querySelector('.mask.show')));
+
+await page.click('.pane-head button:text-is("清空")');
+await page.waitForTimeout(300);
+await page.click('.confirm-modal .btn.danger');
+await page.waitForTimeout(450);
+chk('确认后才真的清空', (await page.$$('.diagram')).length === 0);
+const emptyTip = (await page.textContent('.empty')).replace(/\s+/g, '');
+chk('空状态提示按图类型给（状态图不是「生命线」）', emptyTip.includes('先添加状态'), emptyTip);
+
+/* ---------------- O. 单图「复制 PNG」 ---------------- */
+console.log('\n[O] 单张图复制 PNG 到剪贴板');
+await page.click('.pane-head button:text-is("示例")');   // 先把数据放回来
+await page.waitForTimeout(600);
+const opsBtns = await page.$$eval('.diagram .dops button', els => els.map(b => b.textContent.trim()));
+chk('单图右上角是 3 个按钮（SVG / PNG / 复制 PNG）',
+  opsBtns.length === 3 && opsBtns.includes('复制 PNG'), opsBtns);
+
+await page.hover('.diagram');
+await page.click('.dops button:text-is("复制 PNG")');
+await page.waitForTimeout(900);
+const copyFeedback = await page.textContent('.dops button.good, .dops button.bad').catch(() => '');
+chk('按钮当场给反馈（已复制）', /已复制/.test(copyFeedback), copyFeedback);
+
+const clipImg = await page.evaluate(async () => {
+  try {
+    const items = await navigator.clipboard.read();
+    const types = items.flatMap(i => i.types);
+    const blob = items[0] ? await items[0].getType('image/png') : null;
+    return { types, size: blob ? blob.size : 0 };
+  } catch (e) { return { err: String(e) }; }
+});
+chk('剪贴板里真的是 image/png', !!clipImg.types && clipImg.types.includes('image/png'), clipImg);
+chk('剪贴板里的 PNG 不是空文件', (clipImg.size || 0) > 5000, clipImg.size);
+
 console.log('\n===== ' + ok + ' 通过 / ' + fail + ' 失败 =====');
 console.log('errors: ' + (errs.length ? errs.join('\n') : '(none)'));
 await browser.close();
