@@ -187,6 +187,8 @@
   }
   .statusbar .bad{color:var(--danger);font-weight:600;}
   .statusbar .good{color:var(--ok);font-weight:600;}
+  .statusbar .save{margin-left:auto;font-size:11.5px;color:var(--text-3);white-space:nowrap;cursor:default;}
+  .statusbar .save.bad{color:#b4761a;font-weight:600;}
   .hintbox{
     flex:0 0 auto;border-top:1px solid var(--line);padding:8px 12px;background:#f8fafd;
     font-size:11.5px;color:var(--text-3);line-height:1.6;max-height:110px;overflow:auto;

@@ -47,6 +47,9 @@ page.on('pageerror', e => errs.push('[new] ' + e.message));
 page.on('console', m => { if (m.type() === 'error') errs.push('[new console] ' + m.text()); });
 await page.goto(url('dist/index.html'), { waitUntil: 'load' });
 await page.waitForTimeout(900);
+// 每次从干净的现场开始（浏览器 profile 虽然是新的，但别依赖这个假设）
+await page.evaluate(() => localStorage.clear());
+await page.waitForTimeout(200);
 
 // 每种图的默认样例都应该能出图（至少 1 张，且每张都渲染出 SVG）
 for (const t of ALL) {
@@ -599,8 +602,49 @@ await page.waitForTimeout(300);
 const flPrompt = await page.textContent('.prompt-pre');
 chk('流程图提示词讲清了 col/row', /col/.test(flPrompt) && /row/.test(flPrompt));
 chk('流程图提示词给了间距规则', /行距/.test(flPrompt));
-await page.click('.prompt-modal .btn.primary');
+// 注意：.btn.primary 是「复制提示词」，点了不关弹窗 —— 关要用 .btn:not(.primary)
+await page.click('.prompt-modal .btn:not(.primary)');
 await page.waitForTimeout(300);
+chk('关闭提示词弹窗后遮罩消失', await page.evaluate(() => !document.querySelector('.mask.show')));
+
+/* ---------------- M. 自动保存现场 ---------------- */
+console.log('\n[M] 自动保存现场');
+await page.click('.tabs button:text-is("状态图")');
+await page.waitForTimeout(600);
+const titleBox = await page.$('.form-wrap input.inp');
+await titleBox.fill('我的优惠券状态');
+await titleBox.dispatchEvent('input');
+await page.waitForTimeout(1100);   // 防抖 600ms，等它落盘
+
+const saved = await page.evaluate(() => {
+  const raw = localStorage.getItem('carocall:workspace');
+  if (!raw) return null;
+  const o = JSON.parse(raw);
+  return { v: o.v, type: o.type, title: o.data && o.data.state && o.data.state.title, bytes: raw.length,
+    keys: Object.keys(o.data || {}).length };
+});
+chk('改动后写进 localStorage', !!saved, saved);
+chk('带版本号 v=1', !!saved && saved.v === 1, saved && saved.v);
+chk('记下了当前页签', !!saved && saved.type === 'state', saved && saved.type);
+chk('9 种图的数据都在', !!saved && saved.keys === 9, saved && saved.keys);
+chk('存的是改后的内容', !!saved && saved.title === '我的优惠券状态', saved && saved.title);
+chk('体积不过分（< 200KB）', !!saved && saved.bytes < 200 * 1024, saved && saved.bytes);
+
+const saveTip = await page.textContent('.statusbar .save').catch(() => '');
+chk('状态栏显示已自动保存', /已自动保存\s*\d{2}:\d{2}/.test(saveTip), saveTip);
+
+// 刷新 = 关掉再打开的最小复现
+await page.reload({ waitUntil: 'load' });
+await page.waitForTimeout(900);
+const afterReload = await page.evaluate(() => ({
+  tab: document.querySelector('.tabs button.on')?.textContent?.trim(),
+  title: document.querySelector('.form-wrap input.inp')?.value,
+  tabs: Object.keys(localStorage).filter(k => k.startsWith('carocall:'))
+}));
+chk('刷新后回到上次的页签', afterReload.tab === '状态图', afterReload.tab);
+chk('刷新后数据还在', afterReload.title === '我的优惠券状态', afterReload.title);
+chk('存储键带 carocall: 前缀（file:// 下所有本地页面共用一个域）',
+  afterReload.tabs.length === 1 && afterReload.tabs[0] === 'carocall:workspace', afterReload.tabs);
 
 console.log('\n===== ' + ok + ' 通过 / ' + fail + ' 失败 =====');
 console.log('errors: ' + (errs.length ? errs.join('\n') : '(none)'));
