@@ -8,6 +8,7 @@ import { buildZip } from '../core/zip';
 import { buildDrawio } from '../core/drawio';
 import type { Diagram } from '../core/types';
 import { state, diagrams, currentScenes, TYPE_LABEL } from './store';
+import { settings } from './settings';
 
 export function safeName(s: string): string {
   return String(s)
@@ -46,7 +47,7 @@ export function exportSVG(d: Diagram) {
 }
 
 /** SVG → PNG 字节 */
-export function svgToPngBytes(d: Diagram, scale = 2): Promise<Uint8Array> {
+export function svgToPngBytes(d: Diagram, scale = settings.pngScale): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     const svgStr = scaleSvgSize(d.svg, d.w, d.h, scale);
     const url = URL.createObjectURL(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }));
@@ -71,7 +72,7 @@ export function svgToPngBytes(d: Diagram, scale = 2): Promise<Uint8Array> {
   });
 }
 
-export async function exportPNG(d: Diagram, scale = 2): Promise<boolean> {
+export async function exportPNG(d: Diagram, scale = settings.pngScale): Promise<boolean> {
   try {
     const bytes = await svgToPngBytes(d, scale);
     download(new Blob([bytes as unknown as BlobPart], { type: 'image/png' }), safeName(d.name) + '.png');
@@ -85,7 +86,7 @@ export async function exportPNG(d: Diagram, scale = 2): Promise<boolean> {
  * 走 SVG → canvas 再写进剪贴板，所以和「导出 PNG」是同一张位图，不会糊。
  * `file://` 下 Edge/Chrome 允许写剪贴板；被策略拦住时返回原因，由调用方提示。
  */
-export async function copyPNGToClipboard(d: Diagram, scale = 2): Promise<{ ok: boolean; msg: string }> {
+export async function copyPNGToClipboard(d: Diagram, scale = settings.pngScale): Promise<{ ok: boolean; msg: string }> {
   const CI = (window as any).ClipboardItem;
   if (!navigator.clipboard || !CI) {
     return { ok: false, msg: '这个浏览器不支持复制图片，请用 PNG 下载' };
@@ -112,7 +113,7 @@ export async function exportPack(kind: 'svg' | 'png'): Promise<void> {
   const K = kind.toUpperCase();
   if (list.length === 1) {
     if (kind === 'svg') exportSVG(list[0]);
-    else await exportPNG(list[0], 2);
+    else await exportPNG(list[0]);
     return;
   }
   const enc = new TextEncoder();
@@ -128,7 +129,7 @@ export async function exportPack(kind: 'svg' | 'png'): Promise<void> {
     const d = list[i];
     const base = String(i + 1).padStart(2, '0') + '_' + safeName(d.name);
     if (kind === 'png') {
-      try { files.push({ name: uniq(base + '.png'), data: await svgToPngBytes(d, 2) }); }
+      try { files.push({ name: uniq(base + '.png'), data: await svgToPngBytes(d) }); }
       catch { /* 单张失败跳过，不影响其余 */ }
     } else {
       files.push({ name: uniq(base + '.svg'), data: enc.encode(d.svg) });

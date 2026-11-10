@@ -14,6 +14,7 @@
 import { reactive, watch } from 'vue';
 import { state, normalizeData } from './store';
 import type { DiagramType } from '../core/types';
+import { settings } from './settings';
 
 const KEY = 'carocall:workspace';
 const VER = 1;
@@ -95,7 +96,7 @@ export function flushSave() {
     clearTimeout(timer);
     timer = 0;
   }
-  if (!saveState.available) return;
+  if (!saveState.available || !settings.autosave) return;
   const payload = { v: VER, at: Date.now(), type: state.type, zoom: state.zoom, data: state.data };
   try {
     localStorage.setItem(KEY, JSON.stringify(payload));
@@ -110,7 +111,7 @@ export function flushSave() {
 
 /** 防抖保存：连着敲字只在停下来 0.6 秒后写一次 */
 export function scheduleSave() {
-  if (!saveState.available) return;
+  if (!saveState.available || !settings.autosave) return;
   if (timer) clearTimeout(timer);
   timer = setTimeout(flushSave, DEBOUNCE);
 }

@@ -117,7 +117,7 @@ await page.waitForTimeout(350);
 const errMsg = await page.textContent('.import-modal .msg');
 chk('语法错误有提示', /语法错误/.test(errMsg), errMsg);
 chk('出错不改变图数量', (await page.$$('.diagram')).length === countBefore, { before: countBefore, after: (await page.$$('.diagram')).length });
-chk('出错时弹窗仍开着', await page.$eval('.mask', e => e.classList.contains('show')));
+chk('出错时弹窗仍开着', !!(await page.$('.mask.show .import-modal')));
 
 // 结构错误 → 报错
 await page.fill('.import-area', JSON.stringify({ title: 'x' }));
@@ -141,7 +141,7 @@ const newJson = JSON.stringify({
 await page.fill('.import-area', newJson);
 await page.click('.import-modal button:text-is("校验并导入")');
 await page.waitForTimeout(700);
-chk('导入后弹窗自动关闭', !(await page.$eval('.mask', e => e.classList.contains('show'))));
+chk('导入后弹窗自动关闭', !(await page.$('.mask.show .import-modal')));
 chk('3 实体 → 4 张图', (await page.$$('.diagram')).length === 4);
 const formTitles = await page.$$eval('.fcard-title', els => els.map(e => e.textContent.trim()));
 chk('表单同步为新实体', formTitles.includes('教师') && formTitles.includes('课程'), formTitles.slice(0, 5));
@@ -174,7 +174,7 @@ console.log('\n[D] 复制提示词');
 chk('没有「导入 SQL」按钮', !(await page.$('text=导入 SQL')));
 await page.click('text=复制提示词');
 await page.waitForTimeout(300);
-chk('提示词弹窗打开', await page.$eval('.mask', e => e.classList.contains('show')));
+chk('提示词弹窗打开', !!(await page.$('.mask.show .prompt-modal')));
 const promptText = await page.textContent('.prompt-pre');
 chk('ER 提示词含 JSON 结构', promptText.includes('"entities"') && promptText.includes('"relations"'));
 chk('提示词不再强制「只输出 JSON」', !/只输出 JSON/.test(promptText) && !/代码块围栏/.test(promptText));
@@ -535,25 +535,26 @@ chk('用例图没有浮空线段', aUc.floating === 0, aUc);
 /* ---------------- K. 品牌与布局 ---------------- */
 console.log('\n[K] 品牌 / 导出区位置');
 chk('顶栏品牌是 Carocall Tool Box', (await page.textContent('header .logo')).trim() === 'Carocall Tool Box');
-chk('顶栏不再有导出按钮（留给个人主页）', (await page.$$('header .btn')).length === 0);
+chk('顶栏是文字按钮（外链 / 关于 / 设置）', (await page.$$('header .top-links .top-btn')).length === 3);
 chk('顶栏没有旧图标', (await page.$$('header .logo .dot')).length === 0);
 chk('导出按钮在预览栏', !!(await page.$('.preview-pane .pane-head button:has-text("导出 drawio")')));
 chk('预览栏里仍保留缩放', !!(await page.$('.preview-pane .pane-head button:has-text("适应宽度")')));
 const title = await page.title();
 chk('页面标题已改名', /Carocall Tool Box/.test(title), title);
 
-/* 顶栏右侧的外链（第一个是 draw.io） */
-const link = await page.$eval('.top-links a', a => ({ href: a.href, target: a.target, rel: a.rel }));
+/* 顶栏右侧的外链（换成文字了，不再用图标） */
+const link = await page.$eval('.top-links a', a => ({ href: a.href, target: a.target, rel: a.rel, text: a.textContent.trim() }));
 chk('外链指向 app.diagrams.net', link.href === 'https://app.diagrams.net/', link.href);
 chk('外链新标签打开且带 noopener', link.target === '_blank' && /noopener/.test(link.rel), link);
-chk('外链图标是内联 SVG', (await page.$$('.top-links svg')).length === 1);
+chk('外链是文字「draw.io 官网」', /draw\.io\s*官网/.test(link.text), link.text);
+chk('外链不再用图片/图标', (await page.$$('.top-links svg, .top-links img')).length === 0);
 const linkRight = await page.evaluate(() => {
-  const a = document.querySelector('.top-links a').getBoundingClientRect();
+  const a = document.querySelector('.top-links').getBoundingClientRect();
   const t = document.querySelector('.tabs').getBoundingClientRect();
   const h = document.querySelector('header').getBoundingClientRect();
   return { ok: a.left >= t.right - 1 && h.right - a.right < 40, ax: Math.round(a.left), tx: Math.round(t.right), gap: Math.round(h.right - a.right) };
 });
-chk('外链在页签右侧、贴着顶栏右边缘', linkRight.ok, linkRight);
+chk('外链区在页签右侧、贴着顶栏右边缘', linkRight.ok, linkRight);
 
 /* ---------------- L. 流程图（网格坐标） ---------------- */
 console.log('\n[L] 流程图网格布局');
@@ -692,6 +693,50 @@ const clipImg = await page.evaluate(async () => {
 });
 chk('剪贴板里真的是 image/png', !!clipImg.types && clipImg.types.includes('image/png'), clipImg);
 chk('剪贴板里的 PNG 不是空文件', (clipImg.size || 0) > 5000, clipImg.size);
+
+/* ---------------- P. 关于 / 设置 ---------------- */
+console.log('\n[P] 关于 / 设置弹窗');
+await page.click('header .top-btn:text-is("关于")');
+await page.waitForTimeout(350);
+chk('关于弹窗能打开', await page.evaluate(() => !!document.querySelector('.mask.show .about-modal')));
+const aboutText = (await page.textContent('.about-body')).trim();
+chk('关于内容区是空的（留给主人自己写 HTML）', aboutText === '', aboutText);
+await page.click('.about-modal .btn.primary');
+await page.waitForTimeout(300);
+chk('关于弹窗能关闭', await page.evaluate(() => !document.querySelector('.mask.show')));
+
+await page.click('header .top-btn:text-is("设置")');
+await page.waitForTimeout(350);
+chk('设置弹窗能打开', await page.evaluate(() => !!document.querySelector('.mask.show .settings-modal')));
+await page.click('.seg button:text-is("3x")');
+await page.waitForTimeout(250);
+const prefs1 = await page.evaluate(() => JSON.parse(localStorage.getItem('carocall:settings') || '{}'));
+chk('改 PNG 倍率会写进 carocall:settings', prefs1.prefs && prefs1.prefs.pngScale === 3, prefs1);
+
+// 关掉自动保存：再改数据，本机存档不应该被覆盖
+await page.click('.settings-modal .chk input >> nth=0');
+await page.waitForTimeout(200);
+const at0 = await page.evaluate(() => JSON.parse(localStorage.getItem('carocall:workspace')).at);
+await page.click('.settings-modal .btn.primary');
+await page.waitForTimeout(300);
+const noSaveInput = await page.$('.form-wrap input.inp');
+await noSaveInput.fill('关掉自动保存后改的');
+await noSaveInput.dispatchEvent('input');
+await page.waitForTimeout(1200);
+const at1 = await page.evaluate(() => JSON.parse(localStorage.getItem('carocall:workspace')).at);
+chk('关掉自动保存后不再写盘', at0 === at1, { at0, at1 });
+
+// 打开回来 + 恢复默认
+await page.click('header .top-btn:text-is("设置")');
+await page.waitForTimeout(300);
+await page.click('.settings-modal .chk input >> nth=0');
+await page.waitForTimeout(200);
+await page.click('.settings-modal .btn:text-is("恢复默认")');
+await page.waitForTimeout(250);
+const prefs2 = await page.evaluate(() => JSON.parse(localStorage.getItem('carocall:settings') || '{}'));
+chk('恢复默认把倍率还原成 2x', prefs2.prefs && prefs2.prefs.pngScale === 2, prefs2);
+await page.click('.settings-modal .btn.primary');
+await page.waitForTimeout(250);
 
 console.log('\n===== ' + ok + ' 通过 / ' + fail + ' 失败 =====');
 console.log('errors: ' + (errs.length ? errs.join('\n') : '(none)'));

@@ -34,15 +34,15 @@
     z-index:5;
   }
   .logo{font-weight:700;font-size:15px;letter-spacing:.2px;white-space:nowrap;color:var(--text);}
-  /* 顶栏右侧的外链区（图标按钮） */
-  .top-links{display:flex;align-items:center;gap:4px;flex:0 0 auto;}
-  .icon-link{
-    width:30px;height:30px;border-radius:8px;display:grid;place-items:center;
-    border:1px solid transparent;transition:.15s;
+  /* 顶栏右侧：文字按钮区（外链 / 关于 / 设置）
+     选择器要压过全局 button.btn 的 7px 圆角，否则 <a> 和 <button> 长得不一样 */
+  .top-links{display:flex;align-items:center;gap:6px;flex:0 0 auto;}
+  button.btn.top-btn,a.btn.top-btn{
+    text-decoration:none;font-size:12.5px;padding:5px 12px;border-radius:999px;
+    border:1px solid var(--line-strong);background:#fff;color:var(--text-2);
   }
-  .icon-link svg{width:20px;height:20px;display:block;}
-  .icon-link:hover{background:#eef1f5;border-color:var(--line);}
-  .icon-link:active{transform:translateY(1px);}
+  button.btn.top-btn:hover,a.btn.top-btn:hover{border-color:var(--accent);color:var(--accent);background:#f6f8ff;}
+  .top-btn .ext{font-size:11px;opacity:.7;margin-left:1px;}
   .tabs{display:flex;gap:4px;background:#eef1f5;padding:4px;border-radius:9px;}
   .tabs button{
     border:0;background:transparent;color:var(--text-2);font-family:inherit;font-size:13px;
@@ -252,6 +252,35 @@
   .confirm-modal{width:min(470px,100%);}
   .confirm-modal .modal-body p{margin:0;font-size:12.5px;line-height:1.7;color:var(--text-2);}
   .confirm-modal .modal-body .warn{color:#b4761a;}
+
+  /* ---------- 关于 / 设置 ---------- */
+  .about-modal{width:min(620px,100%);}
+  .about-body{min-height:120px;font-size:12.5px;line-height:1.85;color:var(--text-2);}
+  .about-body p{margin:0 0 10px;}
+  .about-body h4{margin:14px 0 6px;font-size:13px;color:var(--text);}
+  .about-body ul,.about-body ol{margin:0 0 10px;padding-left:20px;}
+  .about-body a{color:var(--accent);}
+  .about-body code{font-family:var(--mono);font-size:12px;background:#f2f5f9;padding:1px 5px;border-radius:4px;}
+
+  .settings-modal{width:min(620px,100%);}
+  .settings-modal .modal-body{gap:12px;}
+  .set-row{display:flex;align-items:flex-start;gap:16px;justify-content:space-between;}
+  .set-label{display:flex;flex-direction:column;gap:3px;min-width:0;}
+  .set-label b{font-size:13px;font-weight:600;color:var(--text);}
+  .set-label span{font-size:12px;color:var(--text-3);line-height:1.6;}
+  .set-hint{font-size:11.5px;color:var(--text-3);margin:-6px 0 2px;display:flex;align-items:center;gap:8px;}
+  .seg{display:flex;border:1px solid var(--line-strong);border-radius:8px;overflow:hidden;flex:0 0 auto;}
+  .seg button{
+    border:0;background:#fff;color:var(--text-2);font-family:inherit;font-size:12px;
+    padding:5px 14px;cursor:pointer;transition:.14s;
+  }
+  .seg button + button{border-left:1px solid var(--line);}
+  .seg button.on{background:var(--accent);color:#fff;font-weight:600;}
+  button.link-btn{
+    border:0;background:none;padding:0;font-family:inherit;font-size:11.5px;
+    color:var(--accent);cursor:pointer;text-decoration:underline;
+  }
+  button.link-btn:hover{color:#2f5ee0;}
   .chk{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-2);cursor:pointer;user-select:none;}
   .chk input{accent-color:var(--accent);}
 

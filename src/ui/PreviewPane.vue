@@ -7,6 +7,7 @@ import {
   drawioLabel, packLabel
 } from './export';
 import type { Diagram } from '../core/types';
+import { settings } from './settings';
 
 const wrap = ref<HTMLElement | null>(null);
 
@@ -18,7 +19,7 @@ async function copyPNG(d: Diagram, i: number) {
   const seq = (copySeq.get(i) ?? 0) + 1;
   copySeq.set(i, seq);
   copyState.value[i] = { msg: '复制中…' };
-  const r = await copyPNGToClipboard(d, 2);
+  const r = await copyPNGToClipboard(d);
   if (copySeq.get(i) !== seq) return;
   copyState.value[i] = { msg: r.ok ? '已复制 ✓' : '复制失败', bad: !r.ok };
   setTimeout(() => {
@@ -42,9 +43,12 @@ function fit() {
   state.zoom = Math.min(1, Math.max(0.2, avail / maxW));
 }
 
-// 首屏与切换类型时自动适应宽度（与旧版行为保持一致）
+// 首屏与切换类型时自动适应宽度（设置里可以关掉，关了保持手动缩放）
 onMounted(() => nextTick(() => setTimeout(fit, 0)));
-watch(() => state.type, () => nextTick(() => setTimeout(fit, 0)));
+watch(() => state.type, () => {
+  if (!settings.autoFit) return;
+  nextTick(() => setTimeout(fit, 0));
+});
 
 /** 按当前缩放比改写 svg 的 width/height（保留 viewBox） */
 function shownSvg(d: Diagram): string {
@@ -107,7 +111,7 @@ async function goDrawio() {
           <span class="dname">{{ d.name }}</span>
           <span class="dops">
             <button class="btn" @click="exportSVG(d)">SVG</button>
-            <button class="btn" @click="exportPNG(d, 2)">PNG</button>
+            <button class="btn" @click="exportPNG(d)">PNG</button>
             <button
               class="btn"
               :class="{ good: copyState[i] && !copyState[i].bad, bad: copyState[i] && copyState[i].bad }"
