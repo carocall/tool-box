@@ -699,8 +699,11 @@ console.log('\n[P] 关于 / 设置弹窗');
 await page.click('header .top-btn:text-is("关于")');
 await page.waitForTimeout(350);
 chk('关于弹窗能打开', await page.evaluate(() => !!document.querySelector('.mask.show .about-modal')));
+// 内容由主人自己维护，只要求「有内容」且里面的外链是安全的，不锁具体文案
 const aboutText = (await page.textContent('.about-body')).trim();
-chk('关于内容区是空的（留给主人自己写 HTML）', aboutText === '', aboutText);
+chk('关于内容区有内容', aboutText.length > 0, aboutText.slice(0, 40));
+const aboutLinks = await page.$$eval('.about-body a', els => els.map(a => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel })));
+chk('关于里的外链都带 noopener', aboutLinks.every(l => !l.target || /noopener/.test(l.rel)), aboutLinks);
 await page.click('.about-modal .btn.primary');
 await page.waitForTimeout(300);
 chk('关于弹窗能关闭', await page.evaluate(() => !document.querySelector('.mask.show')));
